@@ -247,8 +247,13 @@ func (odbi *ovndb) rowToLogicalRouterPolicy(uuid string) *LogicalRouterPolicy {
 		lrpolicy.Nexthop = odbi.optionalStringFieldToPointer(nexthop)
 	}
 
-	for _, n := range cacheLogicalRouterPolicy.Fields["nexthops"].(libovsdb.OvsSet).GoSet {
-		lrpolicy.NextHops = append(lrpolicy.NextHops, n.(string))
+	switch nexthops := cacheLogicalRouterPolicy.Fields["nexthops"].(type) {
+	case string:
+		lrpolicy.NextHops = []string{nexthops}
+	case libovsdb.OvsSet:
+		for _, n := range nexthops.GoSet {
+			lrpolicy.NextHops = append(lrpolicy.NextHops, n.(string))
+		}
 	}
 	return lrpolicy
 }
