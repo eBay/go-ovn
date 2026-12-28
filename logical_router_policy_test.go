@@ -3,6 +3,7 @@ package goovn
 import (
 	"testing"
 
+	"github.com/ebay/libovsdb"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -230,5 +231,32 @@ func TestLogicalRouterPolicy(t *testing.T) {
 	_, err = ovndbapi.LRPolicyList(FAKENOROUTER)
 	if err != nil {
 		assert.EqualError(t, ErrorNotFound, err.Error())
+	}
+}
+
+func TestRowToLogicalRouterPolicyNextHops(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		value interface{}
+		want  []string
+	}{
+		{"singleton", "192.0.2.1", []string{"192.0.2.1"}},
+		{"multiple", libovsdb.OvsSet{GoSet: []interface{}{"192.0.2.1", "192.0.2.2"}}, []string{"192.0.2.1", "192.0.2.2"}},
+		{"empty", libovsdb.OvsSet{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := libovsdb.Row{Fields: map[string]interface{}{
+				"priority":     PRIORITY,
+				"match":        LR_POLICY_MATCH_1,
+				"action":       ACTION_REROUTE,
+				"options":      libovsdb.OvsMap{},
+				"external_ids": libovsdb.OvsMap{},
+				"nexthops":     tc.value,
+			}}
+			db := &ovndb{cache: map[string]map[string]libovsdb.Row{
+				TableLogicalRouterPolicy: {"policy": row},
+			}}
+			assert.Equal(t, tc.want, db.rowToLogicalRouterPolicy("policy").NextHops)
+		})
 	}
 }
